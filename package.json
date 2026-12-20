@@ -1,0 +1,18 @@
+{
+  "name": "universe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "fetch-assets": "node scripts/fetch-assets.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.43.1",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.4"
+  }
+}

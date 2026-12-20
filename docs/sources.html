@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Universe viewer — where every pixel comes from</title>
+<style>
+  :root {
+    --bg: #0a0e14; --card: #141a23; --line: #263040; --fg: #e3e9f2; --dim: #8c98ab;
+    --live: #3fd6c1; --stored: #6fa8ff; --cat: #ffb347; --ours: #e77bd6; --art: #9aa3b0; --roman: #ff6a5a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 70% -10%, #1a2433, var(--bg)); color: var(--fg); font: 14px/1.45 ui-sans-serif, system-ui, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 36px 28px 60px; }
+  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: 0.01em; }
+  .lede { color: var(--dim); margin: 0 0 22px; max-width: 820px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 26px; font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .k-live { background: var(--live); } .k-stored { background: var(--stored); } .k-cat { background: var(--cat); } .k-ours { background: var(--ours); }
+  .k-art { background: repeating-linear-gradient(45deg, var(--art) 0 3px, transparent 3px 6px); border: 1px solid var(--art); }
+
+  .top { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; margin-bottom: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .roman { border-color: rgba(255, 106, 90, 0.5); background: linear-gradient(160deg, #24161a, var(--card) 60%); }
+  .roman .big { font-size: 54px; font-weight: 800; color: var(--roman); line-height: 1; }
+  .roman h2 { margin: 2px 0 8px; font-size: 18px; }
+  .roman p { margin: 6px 0; color: #d6c9cb; font-size: 13.5px; }
+  .split { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  .stat { background: #0f141c; border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat small { color: var(--dim); font-size: 12px; }
+  .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin-top: 12px; }
+  .bar div { height: 100%; }
+
+  .ladder { position: relative; }
+  .ladder::before { content: ''; position: absolute; left: 21px; top: 10px; bottom: 10px; width: 2px; background: linear-gradient(var(--live), var(--stored), var(--cat), var(--ours)); opacity: 0.5; }
+  .scale { position: relative; display: grid; grid-template-columns: 44px 210px 1fr; gap: 14px; margin-bottom: 14px; }
+  .node { width: 44px; height: 44px; border-radius: 50%; background: #0f141c; border: 2px solid var(--line); display: grid; place-items: center; font-size: 20px; z-index: 1; }
+  .scale h3 { margin: 6px 0 2px; font-size: 17px; }
+  .scale .sz { color: var(--dim); font-size: 12px; }
+  .rows { display: grid; gap: 7px; }
+  .row { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .row .what { font-weight: 600; font-size: 13px; padding-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border-radius: 7px; padding: 3px 9px 3px 8px; font-size: 12.5px; border-left: 4px solid; background: #0f141c; }
+  .chip i { font-style: normal; color: var(--dim); font-size: 11.5px; }
+  .c-live { border-color: var(--live); } .c-stored { border-color: var(--stored); } .c-cat { border-color: var(--cat); } .c-ours { border-color: var(--ours); }
+  .c-art { border-color: var(--art); background: repeating-linear-gradient(45deg, #1a2029 0 4px, #0f141c 4px 8px); }
+
+  .bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 24px; }
+  .bottom h2 { font-size: 16px; margin: 0 0 10px; }
+  ul { margin: 0; padding-left: 18px; } li { margin: 3px 0; }
+  .muted { color: var(--dim); font-size: 12.5px; }
+  footer { margin-top: 26px; color: var(--dim); font-size: 12px; }
+  @media (max-width: 900px) {
+    .wrap { padding: 16px 4px 30px; }
+    .top, .bottom { grid-template-columns: 1fr; }
+    .split { grid-template-columns: 1fr 1fr; }
+    .scale { grid-template-columns: 44px 1fr; }
+    .scale .rows { grid-column: 1 / -1; }
+    .ladder::before { display: none; }
+    .row { grid-template-columns: 1fr; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Where every pixel comes from</h1>
+  <p class="lede">Universe viewer, scale by scale: which imagery is streamed live, what is stored in the repo, which catalogues we turn into
+    graphics ourselves, and what we generate or process. Approximate or artistic sources are hatched.</p>
+
+  <div class="legend">
+    <span><i class="dot k-live"></i>Live map tiles (streamed, LOD)</span>
+    <span><i class="dot k-stored"></i>Stored image (in <code>public/assets/tex</code>)</span>
+    <span><i class="dot k-cat"></i>Catalogue data → rendered by us</span>
+    <span><i class="dot k-ours"></i>Made / processed by us</span>
+    <span><i class="dot k-art"></i>Artistic or approximate source</span>
+  </div>
+
+  <div class="top">
+    <div class="card">
+      <b>At a glance</b>
+      <div class="split">
+        <div class="stat"><b>3</b><small>live Earth imagery services + 4 Solar System Treks layers</small></div>
+        <div class="stat"><b>38</b><small>stored global maps (≈ 22 MB)</small></div>
+        <div class="stat"><b>~236k</b><small>catalogue objects we draw: stars, galaxies, clusters, places</small></div>
+        <div class="stat"><b>on demand</b><small>galaxy &amp; nebula photos cut from sky surveys (CDS hips2fits)</small></div>
+      </div>
+    </div>
+    <div class="card roman">
+      <div class="big">0</div>
+      <h2>Nancy Grace Roman Space Telescope images used</h2>
+      <p>Roman inspired the approach (one view running from the planets out to the cosmic web, using real survey imagery wherever possible), but <b>the viewer does not use any Roman images yet</b>.</p>
+      <p>The best place for them would be the galaxy and deep-field close-ups, which today come from Pan-STARRS and DSS2. Once Roman survey mosaics are available as a sky service, they could slot in there.</p>
+    </div>
+  </div>
+
+  <div class="ladder">
+    <div class="scale">
+      <div class="node">🌍</div>
+      <div><h3>Earth</h3><div class="sz">surface → 3 Earth radii</div></div>
+      <div class="rows">
+        <div class="row"><div class="what">Surface (zoomed in)</div><div class="chips">
+          <span class="chip c-live">EOX Sentinel-2 cloudless 2024 <i>default · CC BY-NC-SA 4.0 · zoom 17</i></span>
+          <span class="chip c-live">Esri World Imagery <i>toggle · zoom 19</i></span>
+          <span class="chip c-live">NASA GIBS Blue Marble <i>toggle · zoom 8</i></span>
+        </div></div>
+        <div class="row"><div class="what">Whole globe / fallback</div><div class="chips">
+          <span class="chip c-stored">NASA Blue Marble NG, Apr 2004 <i>5400×2700</i></span>
+          <span class="chip c-stored">NASA Black Marble 2012 <i>night lights</i></span>
+          <span class="chip c-stored c-art">Solar System Scope clouds <i>CC BY 4.0 · greyscale</i></span>
+        </div></div>
+        <div class="row"><div class="what">Names</div><div class="chips">
+          <span class="chip c-cat">Natural Earth countries <i>public domain · 242</i></span>
+          <span class="chip c-cat">GeoNames cities ≥ 5000 people <i>CC BY 4.0 · 70,256 + alternate names</i></span>
+        </div></div>
+        <div class="row"><div class="what">Ours</div><div class="chips">
+          <span class="chip c-ours">Quadtree tile LOD engine, ancestor fallback</span>
+          <span class="chip c-ours">Atmosphere rim, day/night blend, daytime sky</span>
+          <span class="chip c-ours">Pins, label declutter, search</span>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="scale">
+      <div class="node">🪐</div>
+      <div><h3>Solar system</h3><div class="sz">Sun, 8 planets, Ceres, Vesta, Pluto, 22 moons</div></div>
+      <div class="rows">
+        <div class="row"><div class="what">Live surface tiles</div><div class="chips">
+          <span class="chip c-live">NASA Solar System Treks <i>Moon LRO WAC · Mars Viking MDIM2.1 · Mercury MESSENGER · Vesta Dawn</i></span>
+        </div></div>
+        <div class="row"><div class="what">Mission maps (stored)</div><div class="chips">
+          <span class="chip c-stored">NASA SVS LROC colour <i>Moon</i></span>
+          <span class="chip c-stored">USGS Astrogeology <i>Mars, Phobos, Deimos, Ceres, Mimas, Enceladus, Tethys, Dione, Titan, Iapetus, Triton, Pluto, Charon</i></span>
+          <span class="chip c-stored">Björn Jónsson maps <i>Jupiter, Io, Europa, Ganymede, Callisto, Saturn, Rhea, Neptune</i></span>
+          <span class="chip c-stored">Solar System Treks mosaics <i>Mercury, Vesta</i></span>
+          <span class="chip c-stored">NASA 3D Resources <i>Miranda, Ariel, Umbriel, Titania, Oberon (Voyager 2)</i></span>
+        </div></div>
+        <div class="row"><div class="what">Approximate textures</div><div class="chips">
+          <span class="chip c-art">Solar System Scope <i>Sun, Venus clouds, Uranus, Saturn rings · CC BY 4.0</i></span>
+        </div></div>
+        <div class="row"><div class="what">Ours</div><div class="chips">
+          <span class="chip c-ours">Gap fill: texture synthesis from each body's own imagery <i>Uranian moons ~60 %, Pluto 43 %, Triton 42 %, Charon 37 %</i></span>
+          <span class="chip c-ours">Colour tint of greyscale maps <i>Mercury, Ceres, Vesta, Saturn moons…</i></span>
+          <span class="chip c-ours">Titan haze</span>
+          <span class="chip c-ours">Kepler orbits + IAU rotation (approximate)</span>
+          <span class="chip c-ours">Ring shadows, sun glow, orbit lines, BIG scale mode</span>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="scale">
+      <div class="node">✨</div>
+      <div><h3>Nearby stars</h3><div class="sz">out to a few thousand light-years</div></div>
+      <div class="rows">
+        <div class="row"><div class="what">Stars</div><div class="chips">
+          <span class="chip c-cat">HYG v4.1 <i>CC BY-SA 4.0 · 109,400 stars · position, magnitude, colour · 92 named</i></span>
+        </div></div>
+        <div class="row"><div class="what">Sky backdrop</div><div class="chips">
+          <span class="chip c-stored">ESO / S. Brunier Milky Way panorama <i>CC BY 4.0 · fades out beyond ~800 pc</i></span>
+        </div></div>
+        <div class="row"><div class="what">Ours</div><div class="chips">
+          <span class="chip c-ours">Star points sized and dimmed by apparent magnitude, colour from B−V</span>
+          <span class="chip c-ours">Star radius/temperature estimate for the INFO screen</span>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="scale">
+      <div class="node">🌌</div>
+      <div><h3>Milky Way</h3><div class="sz">seen from outside, ~100,000 ly across</div></div>
+      <div class="rows">
+        <div class="row"><div class="what">Galaxy shape</div><div class="chips">
+          <span class="chip c-stored c-art">ESA/Gaia/DPAC face-on map <i>S. Payne-Wardenaar · CC BY-SA 3.0 IGO · an artist's reconstruction, not a photo</i></span>
+          <span class="chip c-ours">260,000 glow particles sampled from that map, with disc thickness and bulge, so it holds up edge-on</span>
+        </div></div>
+        <div class="row"><div class="what">Clusters &amp; nebulae</div><div class="chips">
+          <span class="chip c-cat">Cantat-Gaudin 2020 open clusters <i>VizieR · 3D positions</i></span>
+          <span class="chip c-cat">26 hand-picked nebulae at their distances</span>
+          <span class="chip c-live">CDS hips2fits cutouts <i>DSS2 colour / Pan-STARRS DR1 · fetched on demand</i></span>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="scale">
+      <div class="node">🌀</div>
+      <div><h3>Other galaxies</h3><div class="sz">Local Group → ~100 Mly</div></div>
+      <div class="rows">
+        <div class="row"><div class="what">Catalogue</div><div class="chips">
+          <span class="chip c-cat">OpenNGC <i>CC BY-SA 4.0</i></span>
+          <span class="chip c-cat">Karachentsev UNGC <i>VizieR · distances</i></span>
+          <span class="chip c-cat">McConnachie 2012 <i>Local Group</i></span>
+          <i class="muted">10,788 galaxies with position, size, orientation, type</i>
+        </div></div>
+        <div class="row"><div class="what">Close-up photos</div><div class="chips">
+          <span class="chip c-live">CDS hips2fits <i>Pan-STARRS DR1 for small galaxies · DSS2 colour for big or southern ones</i></span>
+          <span class="chip c-ours">Star removal + companion masking, then projected from Earth's viewpoint onto a disc tilted to the real inclination</span>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="scale">
+      <div class="node">🕸️</div>
+      <div><h3>Cosmic web</h3><div class="sz">out to ~1.5 billion ly</div></div>
+      <div class="rows">
+        <div class="row"><div class="what">Large-scale structure</div><div class="chips">
+          <span class="chip c-cat">2MASS Redshift Survey (2MRS) <i>Huchra et al. 2012 · 43,463 galaxies · distance from redshift, H₀ = 70</i></span>
+          <span class="chip c-ours">Point cloud shader, brightness faders</span>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="card">
+      <h2>Everything we render ourselves (no source image)</h2>
+      <ul>
+        <li>Orbits, planet positions and spins (JPL approximate elements, IAU poles)</li>
+        <li>Atmosphere glow, ring shadows, sun glow, HDR highlight roll-off</li>
+        <li>Stars, star clusters, galaxies and cosmic web as points from catalogues</li>
+        <li>The 3D Milky Way particle model</li>
+        <li>Missing-data fill on partly imaged moons (synthesised from their own surfaces)</li>
+        <li>BIG scale mode, labels, pins, search, stats screen</li>
+        <li>The low-poly cockpit (generated SVG facets, no image files)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Storage &amp; traffic</h2>
+      <ul>
+        <li><b>22 MB</b> stored textures (38 global maps, max 5400×2700)</li>
+        <li><b>7.1 MB</b> data: places 3.8 MB · stars 2.2 MB · galaxies 0.8 MB · 2MRS 0.5 MB</li>
+        <li><b>Streamed:</b> only the map tiles and cutouts you look at; tile cache capped at ~480 textures</li>
+        <li>All built by <code>npm run fetch-assets</code> from the sources above</li>
+      </ul>
+      <p class="muted" style="margin-top:10px">Licence note: EOX Sentinel-2 cloudless is non-commercial (CC BY-NC-SA). Björn Jónsson's maps are stored in the repo for private use, per your call; swap them before hosting publicly.</p>
+    </div>
+  </div>
+
+  <footer>Generated for the Universe viewer project · December 2026</footer>
+</div>
+</body>
+</html>

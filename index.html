@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Universe</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="labels"></div>
+    <div id="pins"></div>
+
+    <div id="cockpit">
+      <svg id="frame" preserveAspectRatio="none"></svg>
+      <div id="overhead" class="console"></div>
+      <div id="dash">
+        <div class="grp" id="dest">
+          <div class="clip"><div class="grp drawer" id="layersPanel"><div class="cap">Layer brightness</div><div id="faders"></div></div></div>
+          <div class="cap row-cap">Center on <span id="layersKey"></span></div>
+          <div id="keys"></div>
+        </div>
+        <div class="grp" id="time">
+          <div class="cap">Time</div>
+          <div class="glass" id="clock"><div id="date"></div><div id="speed"></div></div>
+          <div id="scrub"></div>
+          <div id="timebar"></div>
+          <div class="row" id="timeRow"></div>
+        </div>
+        <div class="grp mfd" id="infoMfd">
+          <div class="clip"><div class="grp drawer" id="pinsPanel"><div class="cap row-cap">Pins <span id="dropKey"></span></div><div class="glass"><div id="pinList"></div></div></div></div>
+          <div class="cap row-cap">Info <span id="pinsKey"></span></div>
+          <div class="glass">
+            <div id="status"><span id="focus"></span><span id="stats"></span></div>
+            <div id="alt"></div>
+            <div id="infoPage"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="tools">
+      <div id="findList"></div>
+      <label class="tool" id="findBox"><svg viewBox="0 0 32 32" width="20" height="20"><path d="M4 7c4-2 8-2 12 1 4-3 8-3 12-1v18c-4-2-8-2-12 1-4-3-8-3-12-1z M16 8v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><input id="findInput" placeholder="Find…" autocomplete="off" spellcheck="false" /></label>
+    </div>
+    <div id="roll"></div>
+    <div id="tools2"><div class="tool" id="creditsBtn">© Credits</div></div>
+    <div id="credits"><div class="dlg"><div class="dlg-hd">Credits &amp; licences <span id="creditsClose">×</span></div><div id="creditsBody"></div></div></div>
+    <div id="reticle"><div class="xh"></div></div>
+    <div id="ring"></div>
+    <div id="cockpitSwitch"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
