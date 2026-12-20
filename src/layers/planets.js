@@ -248,11 +248,12 @@ export function createPlanets(scene) {
         it.atmo.material.uniforms.strength.value = (b.atmoStrength || 1.2) * smooth(0.01 * s.R, 0.08 * s.R, camAlt)
       }
       if (it.clouds) {
-        it.clouds.visible = show && view.settings.clouds
+        const cg = view.settings.gain.clouds ?? 1
+        it.clouds.visible = show && cg > 0
         it.clouds.position.copy(rel)
         it.clouds.quaternion.copy(s.quat)
         it.clouds.scale.setScalar(k)
-        it.clouds.material.uniforms.opacity.value = 0.95 * smooth(0.04 * s.R, 0.4 * s.R, camAlt)
+        it.clouds.material.uniforms.opacity.value = 0.95 * cg * smooth(0.04 * s.R, 0.4 * s.R, camAlt)
       }
       if (it.ring) {
         it.ring.visible = show

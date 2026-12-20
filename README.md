@@ -30,18 +30,19 @@ cached in `.cache/`). `npm run fetch-assets moon mars` re-fetches only the named
 - center on something new: the center slides over, view direction and distance stay · center on the current one again: zoom to its natural scale
 - pins merge onto their body when it is small on screen, and onto the Sun at interstellar scale
 - hopping between pins/places on the body you're at keeps your altitude
-- cockpit (low-poly, all mouse):
-  - overhead: LIGHTS (dim, translucent cockpit), SCALE (TRUE / BIG), CLOUDS, Earth imagery selector
-  - dashboard: center-on wedge Luna / Terra / Sol / Via Lactea (+ LAYERS pull tab) · TIME scrubber (drag the tape) and speed
-    selector · INFO screen (+ PINS pull tab with DROP PIN; dropping a pin ends pin mode). Pull tabs: click or drag.
-  - above the dashboard: ROLL bar, drag sideways (or wheel over it) to turn the scene around the middle of the screen
-  - bottom left: Find (also `/` or Ctrl+F) · top left: © Credits (sources and licences)
-  - top-right COCKPIT switch hides the cockpit
-- cockpit settings persist in localStorage
+- interface (frosted glass, all mouse):
+  - top bar: SCALE (TRUE / BIG), Earth imagery · LAYERS pull tab below it opens the brightness sliders (and cloud density)
+  - bottom left: the center-on horn, Luna / Terra / Sol / Via Lactea growing with the panel; Find above it (also `/` or Ctrl+F)
+  - bottom centre: time scrubber (drag the tape) and speed · ROLL bar above it, drag sideways (or wheel over it)
+    to turn the scene around the middle of the screen
+  - bottom right: info card (click its header to fold it) · PINS pull tab above it: a carousel of pin cards with a
+    snapshot of each spot (wheel or drag to browse, click to fly there; the + card drops a pin). Pull tabs: click or drag.
+  - top left: © Credits (sources and licences) · top right: eye button hides the interface
+- interface settings persist in localStorage
 
 ## Layout
 - `src/main.js` renderer, frame loop, input, `app.go()` presets, selection
-- `src/ui.js` cockpit wiring + labels · `src/ui/frame.js` low-poly frame · `src/ui/controls.js` switch/knob/key/fader/selector/scrubber · `src/info.js` stats screen
+- `src/ui.js` interface wiring + labels · `src/ui/controls.js` switch/slider/button/selector/scrubber · `src/info.js` stats screen
 - `src/engine/` camera (anchored body/point modes, trackball, fly-to), quadtree tile LOD, shaders
 - `src/layers/` planets, stars, sky, milkyway, galaxies, pins, cutouts
 - `src/data/` body table, tile sources · `src/sim/orbits.js` Kepler orbits / rotation

@@ -1,3 +1,4 @@
+import '@fontsource-variable/exo-2'
 import * as THREE from 'three'
 import { KPC, GALACTIC_CENTER, fmtDist } from './consts.js'
 import { STATE, updateBodies, jdFromDate } from './sim/orbits.js'
@@ -44,7 +45,7 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
 postScene.add(post)
 
 const app = {
-  settings: { earthSource: 'eox', clouds: true, enlarge: false, gain: {} },
+  settings: { earthSource: 'eox', enlarge: false, gain: {} },
   time: { jd: jdFromDate(Date.now()), paused: false, speedIdx: 0, dir: 1 },
   pinMode: false,
 }
@@ -104,7 +105,7 @@ app.selected = { body: 'earth' }
 app.goItem = (it) => app.centerOn(it.go())
 app.select = (t) => { if (t && (t.body || t.info)) app.selected = t }
 app.roll = roll
-app.flyToPin = (p) => flyToSurface(p.body, p.lat, p.lon, 2500)
+app.flyToPin = (p) => { app.select({ body: p.body }); flyToSurface(p.body, p.lat, p.lon, 2500) }
 // time scrubber: seconds per dragged pixel, by how far out we are (minutes near Earth, days across the system)
 app.scrubRate = () => Math.min(864000, Math.max(1, 60 * (cam.pos.distanceTo(anchorPos()) / 2e7) ** 0.55))
 

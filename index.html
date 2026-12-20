@@ -12,42 +12,42 @@
     <div id="pins"></div>
 
     <div id="cockpit">
-      <svg id="frame" preserveAspectRatio="none"></svg>
-      <div id="overhead" class="console"></div>
-      <div id="dash">
-        <div class="grp" id="dest">
-          <svg class="wedge" viewBox="0 0 420 84" preserveAspectRatio="none">
-            <polygon points="2,74 52,14 64,6 410,2 418,8 418,76 410,82 30,82" fill="#283039"/>
-            <polygon points="52,14 64,6 410,2 418,8 410,10 66,13" fill="#3a4351"/>
-            <polygon points="2,74 30,82 410,82 418,76 410,78 32,78" fill="#1c2128"/>
-          </svg>
-          <div class="clip"><div class="grp drawer" id="layersPanel"><div class="tab" id="layersTab"><i></i>LAYERS</div><div class="cap">Layer brightness</div><div id="faders"></div></div></div>
-          <svg class="tip" viewBox="0 0 40 40" width="34" height="34"><ellipse cx="20" cy="21" rx="14" ry="7" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-12 20 21)"/><circle cx="20" cy="21" r="2.4" fill="currentColor"/><path d="M8 6 32 36" stroke="currentColor" stroke-width="1.4"/></svg>
-          <div id="keys"></div>
-        </div>
-        <div class="grp" id="time">
-          <div id="scrub"></div>
-          <div id="timebar"></div>
-        </div>
-        <div class="grp mfd" id="infoMfd">
-          <div class="clip"><div class="grp drawer" id="pinsPanel"><div class="tab" id="pinsTab"><i></i>PINS</div><div class="cap row-cap">Pins <span id="dropKey"></span></div><div class="glass"><div id="pinList"></div></div></div></div>
-          <div class="glass">
-            <div id="status"><span id="focus"></span><span id="alt"></span><span id="stats"></span></div>
-            <div id="infoPage"></div>
-          </div>
-        </div>
+      <!-- top: view options, layer brightness drawer pulls down from under it -->
+      <div id="overhead" class="pane">
+        <div class="clip down"><div class="drawer" id="layersPanel"><div class="bg"></div><div id="faders"></div><div class="tab" id="layersTab"><i></i>LAYERS</div></div></div>
+        <div class="bg"></div>
+        <div id="opts"></div>
+      </div>
+
+      <!-- bottom left: center-on horn, flowing in from the corner and growing with its icons -->
+      <div id="horn">
+        <div class="bg"></div>
+        <svg class="edge" viewBox="0 0 484 140"><defs><linearGradient id="edgeG" x1="0" x2="1"><stop offset="0" stop-color="#a8dcff" stop-opacity="0"/><stop offset=".45" stop-color="#a8dcff" stop-opacity=".35"/><stop offset="1" stop-color="#d8f0ff" stop-opacity=".9"/></linearGradient></defs><path id="hornEdge" fill="none" stroke="url(#edgeG)" stroke-width="1.2"/></svg>
+        <svg class="tip" viewBox="0 0 40 40" width="20" height="20"><ellipse cx="20" cy="21" rx="14" ry="7" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(-12 20 21)"/><circle cx="20" cy="21" r="2.6" fill="currentColor"/><path d="M8 6 32 36" stroke="currentColor" stroke-width="1.8"/></svg>
+        <div id="keys"></div>
+      </div>
+
+      <!-- bottom centre: time -->
+      <div id="time" class="pane"><div class="bg"></div><div id="scrub"></div><div class="sep"></div><div id="timebar"></div></div>
+
+      <!-- bottom right: info card, pins drawer pulls up from behind it -->
+      <div id="infoMfd" class="pane">
+        <div class="clip up"><div class="drawer" id="pinsPanel"><div class="bg"></div><div class="tab" id="pinsTab"><i></i>PINS</div><div class="carousel" id="pinList"></div></div></div>
+        <div class="bg"></div>
+        <div id="status"><span id="focus"></span><span id="alt"></span><span id="stats"></span><svg class="chev" viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div id="infoPage"></div>
       </div>
     </div>
     <div id="tools">
       <div id="findList"></div>
-      <label class="tool" id="findBox"><svg viewBox="0 0 32 32" width="20" height="20"><path d="M4 7c4-2 8-2 12 1 4-3 8-3 12-1v18c-4-2-8-2-12 1-4-3-8-3-12-1z M16 8v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><input id="findInput" placeholder="Find…" autocomplete="off" spellcheck="false" /></label>
+      <label class="tool" id="findBox"><svg viewBox="0 0 32 32" width="18" height="18"><path d="M4 7c4-2 8-2 12 1 4-3 8-3 12-1v18c-4-2-8-2-12 1-4-3-8-3-12-1z M16 8v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><input id="findInput" placeholder="Find…" autocomplete="off" spellcheck="false" /></label>
     </div>
     <div id="roll"></div>
-    <div class="tool" id="creditsBtn" title="Credits &amp; licences">©</div>
+    <div class="tool round" id="creditsBtn" title="Credits &amp; licences">©</div>
+    <div class="tool round" id="cockpitSwitch" title="Show / hide the interface"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></div>
     <div id="credits"><div class="dlg"><div class="dlg-hd">Credits &amp; licences <span id="creditsClose">×</span></div><div id="creditsBody"></div></div></div>
     <div id="reticle"><div class="xh"></div></div>
     <div id="ring"></div>
-    <div id="cockpitSwitch"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

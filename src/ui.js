@@ -1,9 +1,9 @@
-// Cockpit UI: low-poly frame, overhead switches, dashboard (Center on keys + layer drawer, time, info screen +
-// pins drawer), the find field at the bottom left, the crosshair, and the decluttered label layer.
+// Interface: options bar (top) with the layer drawer, center-on horn (bottom left), time bar (bottom centre),
+// info card with the pins drawer (bottom right), the find field, the crosshair, and the decluttered label layer.
 import { EARTH_SOURCES, TILE_SOURCES, BASE_ATTRIB } from './data/sources.js'
 import { pins, removePin, renamePin, onPinsChange } from './layers/pins.js'
-import { buildFrame } from './ui/frame.js'
-import { toggle, knob, key, fader, selector, scrubber } from './ui/controls.js'
+import { BODY } from './data/bodies.js'
+import { slider, selector, scrubber } from './ui/controls.js'
 import { search } from './search.js'
 
 const $ = (id) => document.getElementById(id)
@@ -13,25 +13,37 @@ export const SPEEDS = [
   [2629800, '1 month/s'], [3155760, '1 yr/10 s'], [31557600, '1 yr/s'],
 ]
 
-// fader position (0..1, 0.5 = normal) -> brightness multiplier (off, 1/8 .. 8)
+// slider position (0..1, 0.5 = normal) -> brightness multiplier (off, 1/8 .. 8)
 const knobGain = (t) => (t < 0.02 ? 0 : 2 ** ((t - 0.5) * 6))
+const gainText = (t) => { const g = knobGain(t); return g >= 1 ? `×${g < 9.5 ? g.toFixed(1).replace('.0', '') : Math.round(g)}` : `÷${(1 / g).toFixed(1).replace('.0', '')}` }
 const LAYERS = [['stars', 'Stars'], ['sky', 'Sky'], ['milky', 'Milky Way'], ['galaxies', 'Galaxies'], ['web', 'Cosmic web'], ['orbits', 'Orbits'], ['labels', 'Labels']]
-// center-on icons (40×40, stroked in currentColor)
+
+// center-on icons (40×40 viewBox, stroked in currentColor; drawn at any size)
 const sunRays = Array.from({ length: 8 }, (_, k) => {
   const a = (k / 8) * Math.PI * 2 + 0.2, p = (r, da) => `${(20 + Math.cos(a + da) * r).toFixed(1)},${(20 + Math.sin(a + da) * r).toFixed(1)}`
   return `<polygon points="${p(11, -0.22)} ${p(16.5, 0)} ${p(11, 0.22)}" fill="currentColor"/>`
 }).join('')
-const spiral = Array.from({ length: 60 }, (_, i) => { const t = i * 0.21, r = 1 + t * 1.18; return `${(20 + Math.cos(t) * r).toFixed(1)},${(20 + Math.sin(t) * r * 0.62).toFixed(1)}` }).join(' ')
-const ICON = (inner) => `<svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`
+const spiral = (k) => Array.from({ length: 64 }, (_, i) => { const t = i * 0.2, r = 1 + t * 1.15; return `${(20 + Math.cos(t + k) * r).toFixed(1)},${(20 + Math.sin(t + k) * r * 0.6).toFixed(1)}` }).join(' ')
+const ICON = (inner, sw = 1.6) => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`
+// [id, name, icon, size px, centre x px] - ordered by size, each sitting where the horn is tall enough for it
 const DESTS = [
-  ['moon', 'Luna', ICON('<path d="M23 8.5a12 12 0 1 0 9.5 17.5A10 10 0 0 1 23 8.5z" fill="currentColor" fill-opacity=".14"/>')],
-  ['earth', 'Terra', ICON('<circle cx="20" cy="20" r="11.5" fill="currentColor" fill-opacity=".1"/><ellipse cx="20" cy="20" rx="5" ry="11.5"/><path d="M8.5 20h23"/>')],
-  ['sun', 'Sol', ICON(`<circle cx="20" cy="20" r="7.5" fill="currentColor" fill-opacity=".2"/><g stroke="none">${sunRays}</g>`)],
-  ['galaxy', 'Via Lactea', ICON(`<polyline points="${spiral}" transform="rotate(-14 20 20)"/>`)],
+  ['moon', 'Luna', ICON('<path d="M23 8.5a12 12 0 1 0 9.5 17.5A10 10 0 0 1 23 8.5z" fill="currentColor" fill-opacity=".14"/>', 2), 24, 140],
+  ['earth', 'Terra', ICON('<circle cx="20" cy="20" r="11.5" fill="currentColor" fill-opacity=".1"/><ellipse cx="20" cy="20" rx="5" ry="11.5"/><path d="M8.5 20h23"/>', 1.8), 34, 228],
+  ['sun', 'Sol', ICON(`<circle cx="20" cy="20" r="7.5" fill="currentColor" fill-opacity=".2"/><g stroke="none">${sunRays}</g>`), 48, 318],
+  ['galaxy', 'Via Lactea', ICON(`<g transform="rotate(-14 20 20)"><polyline points="${spiral(0)}"/><polyline points="${spiral(Math.PI)}" opacity=".55"/></g><circle cx="20" cy="20" r="2.2" fill="currentColor" stroke="none"/>`, 1.2), 74, 404],
 ]
+// horn outline (484×140): thin at the screen edge, its top rising gently to a rounded crest that rolls back down
+const HORN = { W: 484, H: 140, P: [[0, 104], [200, 103], [330, 72], [412, 42]] }
+const hornTop = (x) => {
+  const [P0, P1, P2, P3] = HORN.P, bz = (t, i) => (1 - t) ** 3 * P0[i] + 3 * (1 - t) ** 2 * t * P1[i] + 3 * (1 - t) * t * t * P2[i] + t ** 3 * P3[i]
+  let lo = 0, hi = 1
+  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (bz(m, 0) < x) lo = m; else hi = m }
+  return bz(lo, 1)
+}
 
+const INFO_W = 350
 const PREFS_KEY = 'universe.cockpit'
-const prefs = Object.assign({ lights: true, cockpit: true, knobs: {}, layersOpen: false, pinsOpen: false }, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'))
+const prefs = Object.assign({ cockpit: true, knobs: {}, layersOpen: false, pinsOpen: false, infoOpen: true }, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'))
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
 
 // signed time span, compact: "+3 d 4 h"
@@ -49,39 +61,38 @@ export function createUI(app) {
   S.gain = {}
   const body = document.body
 
-  // ---- frame ----
-  const frame = $('frame')
-  let dashScale = 1
+  // ---- scale: everything shrinks together on small windows ----
+  let uiScale = 1
   const layout = () => {
     const w = window.innerWidth, h = window.innerHeight
-    dashScale = Math.min(1, (w - 16) / 1300, (h * 0.28) / 150)
-    frame.setAttribute('viewBox', `0 0 ${w} ${h}`)
-    const f = buildFrame(w, h, dashScale)
-    frame.innerHTML = f.svg
-    document.documentElement.style.setProperty('--tools-bottom', `${Math.round(h - f.top(Math.min(280, w / 2)) + 12)}px`) // clear of the arch
-    document.documentElement.style.setProperty('--roll-bottom', `${Math.round(h - f.top(w / 2) + 14)}px`)
-    document.documentElement.style.setProperty('--dash', dashScale)
+    uiScale = Math.min(1, w / 1400, h / 800)
+    const st = document.documentElement.style
+    st.setProperty('--ui', uiScale)
+    st.setProperty('--tools-bottom', `${Math.round(66 * uiScale + 10)}px`)
+    // time bar + roll bar: centred in the gap between the horn and the info card, as wide as fits
+    const l = HORN.W * uiScale + 14, r = w - (14 + INFO_W) * uiScale - 14
+    const tw = Math.min(620, (r - l) / uiScale), cx = (l + r) / 2
+    for (const id of ['time', 'roll']) $(id).style.left = `${cx / uiScale}px`
+    $('time').style.width = `${tw}px`
   }
   window.addEventListener('resize', layout)
   layout()
 
-  const setLights = (on) => { prefs.lights = on; body.classList.toggle('lights-off', !on); savePrefs() }
   const setCockpit = (on) => { prefs.cockpit = on; body.classList.toggle('no-cockpit', !on); savePrefs() }
-  setLights(prefs.lights)
   setCockpit(prefs.cockpit)
+  $('cockpitSwitch').onclick = () => setCockpit(!prefs.cockpit)
 
-  // ---- overhead console ----
-  $('overhead').append(
-    toggle({ label: 'Lights', value: prefs.lights, onChange: setLights }).el,
-    toggle({ label: 'Scale', value: S.enlarge, on: 'BIG', off: 'TRUE', onChange: (v) => (S.enlarge = v) }).el,
-    toggle({ label: 'Clouds', value: S.clouds, onChange: (v) => (S.clouds = v) }).el,
-    knob({ label: 'Earth imagery', value: EARTH_SOURCES.indexOf(S.earthSource), steps: EARTH_SOURCES.map((id) => id.toUpperCase()), size: 46, onChange: (i) => (S.earthSource = EARTH_SOURCES[i]) }).el,
+  // ---- options bar (top) ----
+  const seg = (items, value, onChange) => selector({ items: items.map((t) => ({ html: `<span>${t}</span>` })), value, onChange, cls: 'seg' })
+  const opt = (name, ctl) => { const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = `<span class="cap">${name}</span>`; d.append(ctl.el); return d }
+  $('opts').append(
+    opt('Scale', seg(['TRUE', 'BIG'], S.enlarge ? 1 : 0, (i) => (S.enlarge = i === 1))),
+    opt('Earth', seg(EARTH_SOURCES.map((id) => id.toUpperCase()), EARTH_SOURCES.indexOf(S.earthSource), (i) => (S.earthSource = EARTH_SOURCES[i]))),
   )
-  $('cockpitSwitch').append(toggle({ label: 'Cockpit', value: prefs.cockpit, onChange: setCockpit }).el)
 
-  // ---- drawers: layer brightness (left), pins (right). Each hangs below its panel with a pull tab
-  // showing; click the tab or drag it up / down.
-  const drawer = (holder, panel, tab, pref) => {
+  // ---- drawers: layer brightness (pulls down from the top bar), pins (pulls up from behind the info card).
+  // Click the tab or drag it.
+  const drawer = (holder, panel, tab, pref, dir) => { // dir: 1 = opens upwards, -1 = opens downwards
     const set = (open) => { prefs[pref] = open; panel.style.transform = ''; holder.classList.toggle('open', open); savePrefs() }
     tab.addEventListener('pointerdown', (ev) => {
       tab.setPointerCapture(ev.pointerId)
@@ -89,10 +100,10 @@ export function createUI(app) {
       let moved = 0, off = base
       panel.style.transition = 'none'
       const move = (m) => {
-        const dy = (m.clientY - y0) / dashScale
+        const dy = (m.clientY - y0) / uiScale
         moved = Math.max(moved, Math.abs(dy))
-        off = Math.max(0, Math.min(H, base + dy))
-        panel.style.transform = `translateY(${off}px)`
+        off = Math.max(0, Math.min(H, base + dy * dir))
+        panel.style.transform = `translateY(${off * dir}px)`
       }
       const up = () => {
         tab.removeEventListener('pointermove', move); tab.removeEventListener('pointerup', up)
@@ -108,13 +119,31 @@ export function createUI(app) {
   for (const [id, name] of LAYERS) {
     const t = prefs.knobs[id] ?? 0.5
     S.gain[id] = knobGain(t)
-    $('faders').append(fader({ label: name, value: t, def: 0.5, onChange: (v) => { S.gain[id] = knobGain(v); prefs.knobs[id] = v; savePrefs() } }).el)
+    $('faders').append(slider({ label: name, value: t, def: 0.5, fmt: gainText, onChange: (v) => { S.gain[id] = knobGain(v); prefs.knobs[id] = v; savePrefs() } }).el)
   }
-  drawer($('dest'), $('layersPanel'), $('layersTab'), 'layersOpen')
-  const setPins = drawer($('infoMfd'), $('pinsPanel'), $('pinsTab'), 'pinsOpen')
+  // clouds: opacity rather than brightness (0.5 = normal, 1 = twice as dense)
+  const cloudGain = (t) => (t < 0.02 ? 0 : t * 2)
+  S.gain.clouds = cloudGain(prefs.knobs.clouds ?? 0.5)
+  $('faders').append(slider({ label: 'Clouds', value: prefs.knobs.clouds ?? 0.5, def: 0.5, fmt: (v) => `${Math.round(v * 200)}%`, onChange: (v) => { S.gain.clouds = cloudGain(v); prefs.knobs.clouds = v; savePrefs() } }).el)
 
-  // ---- center on ----
-  const dest = selector({ items: DESTS.map(([, title, html]) => ({ title, html })), value: 1, onChange: (i) => app.go(DESTS[i][0]) })
+  // ---- info card: click its header to fold it down to one line ----
+  const setInfo = (open) => { prefs.infoOpen = open; $('infoMfd').classList.toggle('collapsed', !open); savePrefs() }
+  $('status').onclick = () => setInfo(!prefs.infoOpen)
+  setInfo(prefs.infoOpen)
+  drawer($('overhead'), $('layersPanel'), $('layersTab'), 'layersOpen', -1)
+  const setPins = drawer($('infoMfd'), $('pinsPanel'), $('pinsTab'), 'pinsOpen', 1)
+
+  // ---- center on: the horn ----
+  const { W, H, P } = HORN
+  const curve = `M${P[0]} C${P[1]} ${P[2]} ${P[3]} C446 29.6 476 46 481 90 L${W} ${H}`
+  $('horn').querySelector('.bg').style.clipPath = `path('${curve} H0 Z')`
+  $('hornEdge').setAttribute('d', curve)
+  const dest = selector({ items: DESTS.map(([, title, html]) => ({ title, html })), value: 1, cls: 'horn', onChange: (i) => app.go(DESTS[i][0]) })
+  dest.el.querySelectorAll('.sel-item').forEach((c, i) => {
+    const [, , , size, x] = DESTS[i]
+    const cy = (Math.max(hornTop(x - size * 0.35), hornTop(x)) + H) / 2 + 2
+    Object.assign(c.style, { left: `${x - size / 2}px`, top: `${cy - size / 2}px`, width: `${size}px`, height: `${size}px` })
+  })
   $('keys').append(dest.el)
   let lit = 'earth'
   const setActiveKey = (id) => { if (id === lit) return; lit = id; const i = DESTS.findIndex((d) => d[0] === id); dest.set(i < 0 ? null : i) }
@@ -134,33 +163,89 @@ export function createUI(app) {
   $('timebar').append(speed.el)
   const refreshTime = () => speed.set(app.time.paused ? 0 : app.time.speedIdx + 1)
 
-  // ---- pins ----
+  // ---- pins: a carousel of cards, each with a satellite snapshot of the spot ----
   const setPinMode = (on) => {
     app.pinMode = on
-    dropKey.set(on)
+    $('pinList').classList.toggle('pinning', on)
     $('view').classList.toggle('pinning', on)
     $('reticle').classList.toggle('pinning', on)
   }
-  const dropKey = key({ label: 'DROP PIN', w: 76, h: 28, cls: 'small', onPress: () => setPinMode(!app.pinMode) })
   app.setPinMode = setPinMode
-  $('dropKey').append(dropKey.el)
   app.openPins = () => setPins(true)
+  const car = $('pinList')
+  const DEG = 180 / Math.PI
+  const fmtLL = (p) => `${Math.abs(p.lat * DEG).toFixed(1)}°${p.lat < 0 ? 'S' : 'N'} ${Math.abs(p.lon * DEG).toFixed(1)}°${p.lon < 0 ? 'W' : 'E'}`
+  // thumbnail: a window into the body's equirectangular map centred on the pin
+  const thumb = (el, p) => {
+    const b = BODY[p.body]
+    if (!b?.tex) return
+    const w = el.offsetWidth || 150, h = el.offsetHeight || 86, span = p.body === 'earth' ? 36 : 70 // degrees of longitude shown
+    const W = (w * 360) / span, H = W / 2
+    Object.assign(el.style, {
+      backgroundImage: `url(assets/tex/${b.tex}.jpg)`, backgroundSize: `${W}px ${H}px`,
+      backgroundPosition: `${w / 2 - ((p.lon * DEG + 180) / 360) * W}px ${h / 2 - ((90 - p.lat * DEG) / 180) * H}px`,
+    })
+  }
+  // coverflow: cards shrink, fade and turn away from the middle
+  const flow = () => {
+    const mid = car.scrollLeft + car.clientWidth / 2
+    for (const c of car.children) {
+      const d = (c.offsetLeft + c.offsetWidth / 2 - mid) / c.offsetWidth, a = Math.min(Math.abs(d), 2)
+      c.style.transform = `perspective(600px) rotateY(${(-Math.max(-2, Math.min(2, d)) * 16).toFixed(1)}deg) scale(${(1 - a * 0.1).toFixed(3)})`
+      c.style.opacity = (1 - a * 0.3).toFixed(2)
+      c.classList.toggle('mid', a < 0.5)
+    }
+  }
+  car.addEventListener('scroll', flow, { passive: true })
+  car.addEventListener('wheel', (e) => { e.preventDefault(); car.scrollBy({ left: (e.deltaY || e.deltaX) * 1.2, behavior: 'smooth' }) }, { passive: false })
+  // drag to scroll; a click without dragging acts on the card
+  car.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return
+    const x0 = e.clientX, s0 = car.scrollLeft
+    let moved = false
+    car.setPointerCapture(e.pointerId)
+    car.style.scrollSnapType = 'none'
+    const move = (m) => { if (Math.abs(m.clientX - x0) > 4) moved = true; car.scrollLeft = s0 - (m.clientX - x0) / uiScale }
+    const up = (u) => {
+      car.removeEventListener('pointermove', move); car.removeEventListener('pointerup', up)
+      car.style.scrollSnapType = ''
+      if (moved) return
+      const c = document.elementsFromPoint(u.clientX, u.clientY).find((el) => el.parentNode === car)
+      if (!c) return
+      c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+      if (c._pin) app.flyToPin(c._pin)
+      else setPinMode(!app.pinMode)
+    }
+    car.addEventListener('pointermove', move)
+    car.addEventListener('pointerup', up)
+  })
+  let lastCount = pins.length
   const renderPins = () => {
-    const list = $('pinList')
-    list.innerHTML = ''
-    if (!pins.length) { list.innerHTML = '<div class="dim">No pins yet. Press DROP PIN, then click a planet.</div>'; return }
+    car.innerHTML = ''
+    const add = document.createElement('div')
+    add.className = 'pcard add'
+    add.innerHTML = '<div class="plus">+</div><div class="pc-nm">Drop pin</div><div class="pc-sub">then click a planet</div>'
+    car.appendChild(add)
     for (const p of pins) {
-      const row = document.createElement('div')
-      row.className = 'pin-item'
-      row.innerHTML = `<span class="nm"></span><span class="bd"></span><button title="Rename">✎</button><button title="Delete">×</button>`
-      row.querySelector('.nm').textContent = p.name
-      row.querySelector('.bd').textContent = `${(p.lat * 57.2958).toFixed(1)}, ${(p.lon * 57.2958).toFixed(1)}`
-      row.onclick = () => app.flyToPin(p)
-      const [ren, del] = row.querySelectorAll('button')
+      const c = document.createElement('div')
+      c.className = 'pcard'
+      c._pin = p
+      c.innerHTML = `<div class="thumb"><i></i></div><div class="pc-nm"></div><div class="pc-sub"></div><div class="pc-act"><button title="Rename">✎</button><button title="Delete">×</button></div>`
+      c.querySelector('.pc-nm').textContent = p.name
+      c.querySelector('.pc-sub').textContent = `${BODY[p.body]?.name || p.body} · ${fmtLL(p)}`
+      const [ren, del] = c.querySelectorAll('button')
       ren.onclick = (e) => { e.stopPropagation(); const n = prompt('Pin name', p.name); if (n) renamePin(p.id, n) }
       del.onclick = (e) => { e.stopPropagation(); removePin(p.id) }
-      list.appendChild(row)
+      car.appendChild(c)
+      requestAnimationFrame(() => thumb(c.querySelector('.thumb'), p))
     }
+    // a new pin scrolls into the middle; otherwise start on the newest one
+    requestAnimationFrame(() => {
+      const target = pins.length > lastCount || !car.dataset.init ? car.lastElementChild : null
+      lastCount = pins.length; car.dataset.init = 1
+      if (target) car.scrollLeft = target.offsetLeft + target.offsetWidth / 2 - car.clientWidth / 2
+      flow()
+    })
   }
   onPinsChange(renderPins)
   renderPins()
@@ -201,7 +286,7 @@ export function createUI(app) {
   // ---- roll bar (above the dashboard) ----
   let rolled = 0
   const rollBar = scrubber({
-    wheel: true, cls: 'roll', label: '‹  ROLL  ›',
+    wheel: true, cls: 'roll', label: '‹  roll  ›',
     onScrub: (d) => { app.roll(-d * 0.008); rolled -= d * 0.008; rollBar.text(`${Math.round((rolled * 180) / Math.PI)}°`) },
     onEnd: () => { rolled = 0; setTimeout(() => !rolled && rollBar.text(), 900) },
   })
@@ -212,7 +297,7 @@ export function createUI(app) {
   $('creditsBody').innerHTML = [
     ...Object.values(TILE_SOURCES).map((t) => `<div><b>${t.name}</b> – ${t.attrib}</div>`),
     ...BASE_ATTRIB.map((a) => { const i = a.indexOf(':'); return `<div><b>${a.slice(0, i)}</b>${a.slice(i)}</div>` }),
-    '<div><b>Code</b>: three.js (MIT)</div>',
+    '<div><b>Code</b>: three.js (MIT) · Exo 2 typeface by Natanael Gama (SIL OFL)</div>',
   ].join('')
   $('creditsBtn').onclick = () => credits.classList.add('open')
   $('creditsClose').onclick = () => credits.classList.remove('open')
