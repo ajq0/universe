@@ -1,4 +1,4 @@
-// Low-poly cockpit controls as small inline SVGs: flip switch, rotary knob / selector, keycap, fader, touch glass.
+// Low-poly cockpit controls as small inline SVGs: flip switch, rotary knob / selector, keycap, fader, glow selector, scrubber.
 // Each returns { el, set(value) }; user input calls onChange(value).
 
 const L = [-0.53, -0.85] // 2D light direction (top-left)
@@ -159,24 +159,28 @@ export function fader({ label, value, onChange, def = value }) {
   return { el: e, set }
 }
 
-// touch bar: a glass strip with markers; touching (or sliding along) one selects it and the glow glides over
-export function touchbar({ labels, value, onChange }) {
-  const e = el(`<div class="touchbar"><div class="tb-hl"></div>${labels.map((t, i) => `<div class="tb-cell" data-i="${i}"><i></i><span>${t}</span></div>`).join('')}</div>`)
-  const hl = e.querySelector('.tb-hl'), cells = [...e.querySelectorAll('.tb-cell')]
+// glow selector: a row of items (icons or text); the chosen one glows inside a soft outline that glides
+// over, the rest stay dim. set(null) = nothing chosen. slide: touching and sliding along changes it too.
+export function selector({ items, value, onChange, slide = false, cls = '' }) {
+  const e = el(`<div class="selector ${cls}"><div class="sel-hl"></div>${items.map((it, i) => `<div class="sel-item" data-i="${i}">${it.html}</div>`).join('')}</div>`)
+  const hl = e.querySelector('.sel-hl'), cells = [...e.querySelectorAll('.sel-item')]
+  cells.forEach((c, i) => items[i].title && (c.title = items[i].title))
   let v = value
   const set = (i) => {
     v = i
-    const c = cells[i]
-    hl.style.left = `${c.offsetLeft}px`
-    hl.style.width = `${c.offsetWidth}px`
+    e.classList.toggle('none', i === null || i === undefined)
+    e.dataset.v = i ?? ''
     cells.forEach((x, j) => x.classList.toggle('on', j === i))
-    e.dataset.v = i
+    const c = cells[i]
+    if (c) { hl.style.left = `${c.offsetLeft}px`; hl.style.width = `${c.offsetWidth}px` }
   }
   const at = (x) => { for (const c of cells) { const r = c.getBoundingClientRect(); if (x >= r.left && x < r.right) return +c.dataset.i } return null }
   e.addEventListener('pointerdown', (ev) => {
+    const first = at(ev.clientX)
+    if (first !== null) { set(first); onChange(first) }
+    if (!slide) return
     e.setPointerCapture(ev.pointerId)
     const move = (m) => { const i = at(m.clientX); if (i !== null && i !== v) { set(i); onChange(i) } }
-    move(ev)
     const up = () => { e.removeEventListener('pointermove', move); e.removeEventListener('pointerup', up) }
     e.addEventListener('pointermove', move)
     e.addEventListener('pointerup', up)
@@ -185,32 +189,23 @@ export function touchbar({ labels, value, onChange }) {
   return { el: e, set }
 }
 
-// a single touch-glass button (toggle or momentary)
-export function touchkey({ label, onPress, cls = '' }) {
-  const e = el(`<div class="touchkey ${cls}"><span></span></div>`)
-  e.querySelector('span').textContent = label
-  e.addEventListener('pointerdown', () => { e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 250); onPress() })
-  return { el: e, set: (on) => e.classList.toggle('on', !!on) }
-}
-
-// scrubber: drag the tape (sideways, or up/down if vertical); onScrub(dPx) per move, text() sets the readout
-export function scrubber({ onScrub, onEnd, label = '◀ DRAG TO SCRUB ▶', vertical = false, cls = '' }) {
-  const e = el(`<div class="scrubber ${vertical ? 'vertical' : ''} ${cls}"><div class="tape"></div><div class="mid"></div><div class="txt"><b></b></div></div>`)
+// scrubber: drag the tape sideways; onScrub(dPx) per move, text() sets the readout. wheel: scrolling scrubs too
+export function scrubber({ onScrub, onEnd, label = '', wheel = false, cls = '' }) {
+  const e = el(`<div class="scrubber ${cls}"><div class="tape"></div><div class="mid"></div><div class="txt"><b></b></div></div>`)
   const b = e.querySelector('b')
   const text = (t) => (b.textContent = t || label)
   let off = 0
-  const pos = (m) => (vertical ? m.clientY : m.clientX)
   const slide = (d) => { off += d; e.style.setProperty('--off', `${off}px`); if (d) onScrub(d) }
   e.addEventListener('pointerdown', (ev) => {
     e.setPointerCapture(ev.pointerId)
-    let x = pos(ev)
+    let x = ev.clientX
     e.classList.add('active')
-    const move = (m) => { const d = pos(m) - x; x = pos(m); slide(d) }
+    const move = (m) => { const d = m.clientX - x; x = m.clientX; slide(d) }
     const up = () => { e.removeEventListener('pointermove', move); e.removeEventListener('pointerup', up); e.classList.remove('active'); onEnd?.() }
     e.addEventListener('pointermove', move)
     e.addEventListener('pointerup', up)
   })
-  if (vertical) e.addEventListener('wheel', (ev) => { ev.preventDefault(); slide(-Math.sign(ev.deltaY) * 8); onEnd?.() }, { passive: false })
+  if (wheel) e.addEventListener('wheel', (ev) => { ev.preventDefault(); slide(-Math.sign(ev.deltaY || ev.deltaX) * 8); onEnd?.() }, { passive: false })
   text()
   return { el: e, text }
 }

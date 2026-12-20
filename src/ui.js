@@ -3,7 +3,7 @@
 import { EARTH_SOURCES, TILE_SOURCES, BASE_ATTRIB } from './data/sources.js'
 import { pins, removePin, renamePin, onPinsChange } from './layers/pins.js'
 import { buildFrame } from './ui/frame.js'
-import { toggle, knob, key, fader, touchbar, touchkey, scrubber } from './ui/controls.js'
+import { toggle, knob, key, fader, selector, scrubber } from './ui/controls.js'
 import { search } from './search.js'
 
 const $ = (id) => document.getElementById(id)
@@ -16,7 +16,19 @@ export const SPEEDS = [
 // fader position (0..1, 0.5 = normal) -> brightness multiplier (off, 1/8 .. 8)
 const knobGain = (t) => (t < 0.02 ? 0 : 2 ** ((t - 0.5) * 6))
 const LAYERS = [['stars', 'Stars'], ['sky', 'Sky'], ['milky', 'Milky Way'], ['galaxies', 'Galaxies'], ['web', 'Cosmic web'], ['orbits', 'Orbits'], ['labels', 'Labels']]
-const DESTS = [['earth', 'Terra'], ['moon', 'Luna'], ['sun', 'Sol'], ['galaxy', 'Via Lactea']]
+// center-on icons (40×40, stroked in currentColor)
+const sunRays = Array.from({ length: 8 }, (_, k) => {
+  const a = (k / 8) * Math.PI * 2 + 0.2, p = (r, da) => `${(20 + Math.cos(a + da) * r).toFixed(1)},${(20 + Math.sin(a + da) * r).toFixed(1)}`
+  return `<polygon points="${p(11, -0.22)} ${p(16.5, 0)} ${p(11, 0.22)}" fill="currentColor"/>`
+}).join('')
+const spiral = Array.from({ length: 60 }, (_, i) => { const t = i * 0.21, r = 1 + t * 1.18; return `${(20 + Math.cos(t) * r).toFixed(1)},${(20 + Math.sin(t) * r * 0.62).toFixed(1)}` }).join(' ')
+const ICON = (inner) => `<svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`
+const DESTS = [
+  ['moon', 'Luna', ICON('<path d="M23 8.5a12 12 0 1 0 9.5 17.5A10 10 0 0 1 23 8.5z" fill="currentColor" fill-opacity=".14"/>')],
+  ['earth', 'Terra', ICON('<circle cx="20" cy="20" r="11.5" fill="currentColor" fill-opacity=".1"/><ellipse cx="20" cy="20" rx="5" ry="11.5"/><path d="M8.5 20h23"/>')],
+  ['sun', 'Sol', ICON(`<circle cx="20" cy="20" r="7.5" fill="currentColor" fill-opacity=".2"/><g stroke="none">${sunRays}</g>`)],
+  ['galaxy', 'Via Lactea', ICON(`<polyline points="${spiral}" transform="rotate(-14 20 20)"/>`)],
+]
 
 const PREFS_KEY = 'universe.cockpit'
 const prefs = Object.assign({ lights: true, cockpit: true, knobs: {}, layersOpen: false, pinsOpen: false }, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'))
@@ -39,13 +51,15 @@ export function createUI(app) {
 
   // ---- frame ----
   const frame = $('frame')
+  let dashScale = 1
   const layout = () => {
     const w = window.innerWidth, h = window.innerHeight
-    const dashScale = Math.min(1, (w - 16) / 1080, (h * 0.34) / 240)
+    dashScale = Math.min(1, (w - 16) / 1300, (h * 0.28) / 150)
     frame.setAttribute('viewBox', `0 0 ${w} ${h}`)
     const f = buildFrame(w, h, dashScale)
     frame.innerHTML = f.svg
     document.documentElement.style.setProperty('--tools-bottom', `${Math.round(h - f.top(Math.min(280, w / 2)) + 12)}px`) // clear of the arch
+    document.documentElement.style.setProperty('--roll-bottom', `${Math.round(h - f.top(w / 2) + 14)}px`)
     document.documentElement.style.setProperty('--dash', dashScale)
   }
   window.addEventListener('resize', layout)
@@ -65,11 +79,29 @@ export function createUI(app) {
   )
   $('cockpitSwitch').append(toggle({ label: 'Cockpit', value: prefs.cockpit, onChange: setCockpit }).el)
 
-  // ---- drawers: layer brightness (left), pins (right) ----
-  const drawer = (holder, keyHolder, pref) => {
-    const k = key({ label: pref === 'layersOpen' ? 'LAYERS' : 'PINS', w: 64, h: 22, cls: 'small', onPress: () => set(!prefs[pref]) })
-    const set = (open) => { prefs[pref] = open; k.set(open); holder.classList.toggle('open', open); savePrefs() }
-    keyHolder.append(k.el)
+  // ---- drawers: layer brightness (left), pins (right). Each hangs below its panel with a pull tab
+  // showing; click the tab or drag it up / down.
+  const drawer = (holder, panel, tab, pref) => {
+    const set = (open) => { prefs[pref] = open; panel.style.transform = ''; holder.classList.toggle('open', open); savePrefs() }
+    tab.addEventListener('pointerdown', (ev) => {
+      tab.setPointerCapture(ev.pointerId)
+      const H = panel.offsetHeight, y0 = ev.clientY, base = prefs[pref] ? 0 : H
+      let moved = 0, off = base
+      panel.style.transition = 'none'
+      const move = (m) => {
+        const dy = (m.clientY - y0) / dashScale
+        moved = Math.max(moved, Math.abs(dy))
+        off = Math.max(0, Math.min(H, base + dy))
+        panel.style.transform = `translateY(${off}px)`
+      }
+      const up = () => {
+        tab.removeEventListener('pointermove', move); tab.removeEventListener('pointerup', up)
+        panel.style.transition = ''
+        set(moved < 4 ? !prefs[pref] : off < H / 2)
+      }
+      tab.addEventListener('pointermove', move)
+      tab.addEventListener('pointerup', up)
+    })
     set(prefs[pref])
     return set
   }
@@ -78,49 +110,39 @@ export function createUI(app) {
     S.gain[id] = knobGain(t)
     $('faders').append(fader({ label: name, value: t, def: 0.5, onChange: (v) => { S.gain[id] = knobGain(v); prefs.knobs[id] = v; savePrefs() } }).el)
   }
-  drawer($('dest'), $('layersKey'), 'layersOpen')
-  const setPins = drawer($('infoMfd'), $('pinsKey'), 'pinsOpen')
+  drawer($('dest'), $('layersPanel'), $('layersTab'), 'layersOpen')
+  const setPins = drawer($('infoMfd'), $('pinsPanel'), $('pinsTab'), 'pinsOpen')
 
   // ---- center on ----
-  const keys = {}
-  for (const [id, name] of DESTS) {
-    keys[id] = key({ label: name, w: 82, h: 40, onPress: () => app.go(id) })
-    $('keys').append(keys[id].el)
-  }
-  let lit = null
-  const setActiveKey = (id) => { if (id === lit) return; lit = id; for (const o in keys) keys[o].set(o === id) }
+  const dest = selector({ items: DESTS.map(([, title, html]) => ({ title, html })), value: 1, onChange: (i) => app.go(DESTS[i][0]) })
+  $('keys').append(dest.el)
+  let lit = 'earth'
+  const setActiveKey = (id) => { if (id === lit) return; lit = id; const i = DESTS.findIndex((d) => d[0] === id); dest.set(i < 0 ? null : i) }
 
-  // ---- time: readout, scrubber, touch bar ----
+  // ---- time: scrubber + speed ----
   let scrubbed = 0
   const scrub = scrubber({
     onScrub: (dx) => { const d = dx * app.scrubRate() * (1 + Math.abs(dx) * 0.15); app.time.jd += d / 86400; scrubbed += d; scrub.text(fmtSpan(scrubbed)) },
     onEnd: () => { scrubbed = 0; setTimeout(() => !scrubbed && scrub.text(), 900) },
   })
   $('scrub').append(scrub.el)
-  const bar = touchbar({
-    labels: ['STOP', '1×', '1m', '1h', '1d', '1w', '1mo', '.1y', '1y'],
-    value: app.time.paused ? 0 : app.time.speedIdx + 1,
-    onChange: (i) => { app.time.paused = i === 0; if (i > 0) app.time.speedIdx = i - 1; refreshTime() },
+  const speed = selector({
+    items: ['STOP', '1×', '1m', '1h', '1d', '1w', '1mo', '.1y', '1y'].map((t) => ({ html: `<span>${t}</span>` })),
+    value: app.time.paused ? 0 : app.time.speedIdx + 1, slide: true, cls: 'speed',
+    onChange: (i) => { app.time.paused = i === 0; if (i > 0) app.time.speedIdx = i - 1 },
   })
-  const rev = touchkey({ label: '◀ REVERSE', onPress: () => { app.time.dir *= -1; refreshTime() } })
-  const now = touchkey({ label: 'NOW', cls: 'momentary', onPress: () => { app.time.jd = Date.now() / 86400000 + 2440587.5; app.time.speedIdx = 0; app.time.paused = false; app.time.dir = 1; refreshTime() } })
-  $('timebar').append(bar.el)
-  $('timeRow').append(rev.el, now.el)
-  function refreshTime() {
-    bar.set(app.time.paused ? 0 : app.time.speedIdx + 1)
-    bar.el.classList.toggle('reverse', app.time.dir < 0)
-    rev.set(app.time.dir < 0)
-    $('speed').textContent = app.time.paused ? 'STOPPED' : (app.time.dir < 0 ? '◀ ' : '▶ ') + SPEEDS[app.time.speedIdx][1]
-  }
-  requestAnimationFrame(refreshTime)
+  $('timebar').append(speed.el)
+  const refreshTime = () => speed.set(app.time.paused ? 0 : app.time.speedIdx + 1)
 
   // ---- pins ----
-  const dropKey = key({ label: 'DROP PIN', w: 72, h: 22, cls: 'small', onPress: () => {
-    app.pinMode = !app.pinMode
-    dropKey.set(app.pinMode)
-    $('view').classList.toggle('pinning', app.pinMode)
-    $('reticle').classList.toggle('pinning', app.pinMode)
-  } })
+  const setPinMode = (on) => {
+    app.pinMode = on
+    dropKey.set(on)
+    $('view').classList.toggle('pinning', on)
+    $('reticle').classList.toggle('pinning', on)
+  }
+  const dropKey = key({ label: 'DROP PIN', w: 76, h: 28, cls: 'small', onPress: () => setPinMode(!app.pinMode) })
+  app.setPinMode = setPinMode
   $('dropKey').append(dropKey.el)
   app.openPins = () => setPins(true)
   const renderPins = () => {
@@ -176,11 +198,11 @@ export function createUI(app) {
     }
   })
 
-  // ---- roll bar (right edge) ----
+  // ---- roll bar (above the dashboard) ----
   let rolled = 0
   const rollBar = scrubber({
-    vertical: true, label: 'ROLL',
-    onScrub: (d) => { app.roll(d * 0.008); rolled += d * 0.008; rollBar.text(`${Math.round((rolled * 180) / Math.PI)}°`) },
+    wheel: true, cls: 'roll', label: '‹  ROLL  ›',
+    onScrub: (d) => { app.roll(-d * 0.008); rolled -= d * 0.008; rollBar.text(`${Math.round((rolled * 180) / Math.PI)}°`) },
     onEnd: () => { rolled = 0; setTimeout(() => !rolled && rollBar.text(), 900) },
   })
   $('roll').append(rollBar.el)
@@ -209,7 +231,7 @@ export function createUI(app) {
     ring.classList.toggle('on', !!r)
     ret.classList.toggle('hit', !!r)
     if (r) {
-      const R = Math.max(10, r.r + 5)
+      const R = Math.max(16, r.r * 1.3 + 12)
       ring.style.transform = `translate(${(r.x - R).toFixed(1)}px, ${(r.y - R).toFixed(1)}px)`
       ring.style.width = ring.style.height = `${(2 * R).toFixed(1)}px`
     }
@@ -255,7 +277,6 @@ export function createUI(app) {
   function hud(info) {
     $('focus').textContent = info.focus
     $('alt').textContent = info.alt
-    $('date').textContent = info.date
     $('stats').textContent = info.stats
     $('infoPage').innerHTML = info.infoHTML
     $('infoPage').classList.toggle('hover', !!info.hover)

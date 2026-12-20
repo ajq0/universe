@@ -16,23 +16,23 @@
       <div id="overhead" class="console"></div>
       <div id="dash">
         <div class="grp" id="dest">
-          <div class="clip"><div class="grp drawer" id="layersPanel"><div class="cap">Layer brightness</div><div id="faders"></div></div></div>
-          <div class="cap row-cap">Center on <span id="layersKey"></span></div>
+          <svg class="wedge" viewBox="0 0 420 84" preserveAspectRatio="none">
+            <polygon points="2,74 52,14 64,6 410,2 418,8 418,76 410,82 30,82" fill="#283039"/>
+            <polygon points="52,14 64,6 410,2 418,8 410,10 66,13" fill="#3a4351"/>
+            <polygon points="2,74 30,82 410,82 418,76 410,78 32,78" fill="#1c2128"/>
+          </svg>
+          <div class="clip"><div class="grp drawer" id="layersPanel"><div class="tab" id="layersTab"><i></i>LAYERS</div><div class="cap">Layer brightness</div><div id="faders"></div></div></div>
+          <svg class="tip" viewBox="0 0 40 40" width="34" height="34"><ellipse cx="20" cy="21" rx="14" ry="7" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-12 20 21)"/><circle cx="20" cy="21" r="2.4" fill="currentColor"/><path d="M8 6 32 36" stroke="currentColor" stroke-width="1.4"/></svg>
           <div id="keys"></div>
         </div>
         <div class="grp" id="time">
-          <div class="cap">Time</div>
-          <div class="glass" id="clock"><div id="date"></div><div id="speed"></div></div>
           <div id="scrub"></div>
           <div id="timebar"></div>
-          <div class="row" id="timeRow"></div>
         </div>
         <div class="grp mfd" id="infoMfd">
-          <div class="clip"><div class="grp drawer" id="pinsPanel"><div class="cap row-cap">Pins <span id="dropKey"></span></div><div class="glass"><div id="pinList"></div></div></div></div>
-          <div class="cap row-cap">Info <span id="pinsKey"></span></div>
+          <div class="clip"><div class="grp drawer" id="pinsPanel"><div class="tab" id="pinsTab"><i></i>PINS</div><div class="cap row-cap">Pins <span id="dropKey"></span></div><div class="glass"><div id="pinList"></div></div></div></div>
           <div class="glass">
-            <div id="status"><span id="focus"></span><span id="stats"></span></div>
-            <div id="alt"></div>
+            <div id="status"><span id="focus"></span><span id="alt"></span><span id="stats"></span></div>
             <div id="infoPage"></div>
           </div>
         </div>
@@ -43,7 +43,7 @@
       <label class="tool" id="findBox"><svg viewBox="0 0 32 32" width="20" height="20"><path d="M4 7c4-2 8-2 12 1 4-3 8-3 12-1v18c-4-2-8-2-12 1-4-3-8-3-12-1z M16 8v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><input id="findInput" placeholder="Find…" autocomplete="off" spellcheck="false" /></label>
     </div>
     <div id="roll"></div>
-    <div id="tools2"><div class="tool" id="creditsBtn">© Credits</div></div>
+    <div class="tool" id="creditsBtn" title="Credits &amp; licences">©</div>
     <div id="credits"><div class="dlg"><div class="dlg-hd">Credits &amp; licences <span id="creditsClose">×</span></div><div id="creditsBody"></div></div></div>
     <div id="reticle"><div class="xh"></div></div>
     <div id="ring"></div>

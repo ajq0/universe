@@ -39,7 +39,7 @@ const TRIM = [200, 120, 60]
 export function buildFrame(w, h, s) {
   seed = 7
   const out = []
-  const Hc = 238 * s, Hs = 96 * s
+  const Hc = 150 * s, Hs = 92 * s
   const top = (x) => { const u = 2 * x / w - 1; return h - (Hs + (Hc - Hs) * (1 - u * u)) }
   const N = 16
   const xs = []
@@ -47,9 +47,9 @@ export function buildFrame(w, h, s) {
   const J = () => (rnd() - 0.5) * 6
   // glare shield (far edge -> lip), under-lip shadow, panel face, bottom
   const far = xs.map((x) => [x, top(x), 0])
-  const lip = xs.map((x) => [x, top(x) + 20 * s + J(), 34 + J()])
-  const under = xs.map((x) => [x, top(x) + 30 * s, 6])
-  const face = xs.map((x) => [x, top(x) + 90 * s + J() * 2, 14 + J()])
+  const lip = xs.map((x) => [x, top(x) + 16 * s + J(), 34 + J()])
+  const under = xs.map((x) => [x, top(x) + 24 * s, 6])
+  const face = xs.map((x) => [x, top(x) + 60 * s + J() * 2, 14 + J()])
   const bottom = xs.map((x) => [x, h + 2, -4])
   strip([far, lip], HULL, out, 0.45)
   strip([lip, under], HULL, out, 0.22)

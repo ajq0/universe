@@ -96,7 +96,7 @@ app.centerOn = (t) => {
   const tgt = { ...t, minDist: t.minDist ?? (t.body ? undefined : def * 0.02) }
   if (isAnchor(t)) return flyTo({ ...tgt, dist: def }, { keep: true })
   const d0 = cam.pos.distanceTo(anchorPos())
-  flyTo({ ...tgt, dist: Math.max(d0, def * 0.5) }, { keep: true })
+  flyTo({ ...tgt, dist: Math.max(d0, t.body ? def * 0.5 : def) }, { keep: true })
 }
 app.go = (what) => app.centerOn(what === 'galaxy' ? milkyWay() : { body: what })
 app.flyToTarget = app.centerOn
@@ -112,19 +112,27 @@ const ui = createUI(app)
 
 // ---------- input ----------
 let dragging = null
+// pan glide: drag velocity (px/s) carried on after release, decaying quickly
+let glide = null
 const mouse = { x: -1, y: -1, in: false }
 window.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = e.target === canvas || e.target.classList.contains('label') })
 document.addEventListener('pointerleave', () => (mouse.in = false))
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId)
-  dragging = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, moved: 0 }
+  dragging = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, moved: 0, vx: 0, vy: 0, t: performance.now() }
+  glide = null
 })
 canvas.addEventListener('pointermove', (e) => {
   if (!dragging) return
   const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y
   dragging.x = e.clientX; dragging.y = e.clientY
   dragging.moved += Math.abs(dx) + Math.abs(dy)
+  const now = performance.now(), ms = Math.max(1, now - dragging.t)
+  dragging.t = now
+  const k = Math.min(1, ms / 40) // smoothed velocity over ~40 ms
+  dragging.vx += (dx / ms * 1000 - dragging.vx) * k
+  dragging.vy += (dy / ms * 1000 - dragging.vy) * k
   if (app.pinMode && dragging.button === 0) return
   drag(dx, dy, dragging.button, e.shiftKey)
 })
@@ -132,8 +140,11 @@ canvas.addEventListener('pointerup', (e) => {
   if (dragging && dragging.moved < 4 && dragging.button === 0) {
     if (app.pinMode) {
       const hit = pickSurface(e.clientX, e.clientY)
-      if (hit) { addPin(hit.body, hit.lat, hit.lon); app.openPins() }
+      if (hit) { addPin(hit.body, hit.lat, hit.lon); app.openPins(); app.setPinMode(false) }
     } else if (hovered) app.select(hovered) // click: keep showing it on the info screen
+  } else if (dragging && !app.pinMode && performance.now() - dragging.t < 60 && Math.hypot(dragging.vx, dragging.vy) > 60) {
+    const v = Math.hypot(dragging.vx, dragging.vy), c = Math.min(1, 2500 / v) // cap: a flick coasts ~400 px at most
+    glide = { vx: dragging.vx * c, vy: dragging.vy * c, button: dragging.button }
   }
   dragging = null
 })
@@ -141,6 +152,7 @@ const onWheel = (e) => {
   e.preventDefault()
   let d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1)
   if (e.shiftKey) d *= 3
+  glide = null
   wheel(Math.max(-400, Math.min(400, d)), e.clientX, e.clientY)
 }
 canvas.addEventListener('wheel', onWheel, { passive: false })
@@ -234,6 +246,15 @@ function frame(now) {
   if (!app.time.paused) app.time.jd += (dt * SPEEDS[app.time.speedIdx][0] * app.time.dir) / 86400
   updateBodies(app.time.jd)
   follow()
+  if (glide) {
+    if (cam.anim) glide = null
+    else {
+      drag(glide.vx * dt, glide.vy * dt, glide.button)
+      const f = Math.exp(-dt * 6) // ~0.4 s to fade out
+      glide.vx *= f; glide.vy *= f
+      if (Math.hypot(glide.vx, glide.vy) < 8) glide = null
+    }
+  }
   stepAnim(dt)
 
   camera.position.set(0, 0, 0)

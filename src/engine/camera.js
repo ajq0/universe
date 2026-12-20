@@ -156,7 +156,8 @@ export function flyTo(target, opts = {}) {
   let d1 = target.dist
   if (target.body && !d1) d1 = STATE[target.body].R * (target.body === 'sun' ? 12 : 3.2)
   // end direction: keep roughly current viewing direction, but prefer the lit side for bodies
-  let dir1 = opts.keep ? dir0.clone() : opts.dir ? opts.dir.clone() : target.dir ? target.dir.clone() : V().subVectors(cam.pos, p1).normalize()
+  // keep: end exactly behind the new anchor along the current view direction, so it lands dead centre
+  let dir1 = opts.keep ? forward().negate() : opts.dir ? opts.dir.clone() : target.dir ? target.dir.clone() : V().subVectors(cam.pos, p1).normalize()
   if (target.body && target.body !== 'sun' && !opts.dir && !opts.keep) {
     const toSun = V().subVectors(STATE.sun.pos, p1).normalize()
     dir1 = dir1.lerp(toSun, 0.6).normalize()
@@ -165,7 +166,8 @@ export function flyTo(target, opts = {}) {
   }
   const span = p1.distanceTo(pivot0)
   const dm = Math.max(d0, d1, span * 0.7)
-  const dur = opts.duration ?? Math.min(6, 1.6 + 0.22 * Math.abs(Math.log10(Math.max(dm, 1) / Math.max(Math.min(d0, d1), 1))))
+  const decades = Math.abs(Math.log10(Math.max(dm, 1) / Math.max(Math.min(d0, d1), 1)))
+  const dur = opts.duration ?? Math.min(2.8, 0.8 + 0.13 * decades + 0.25 * Math.min(1, dir0.angleTo(dir1)))
   cam.anim = { t: 0, dur, from, pivot0, d0, d1, dm, dir0, dir1, getPivot, target, up0: upVec(), keep: !!opts.keep }
 }
 
@@ -206,9 +208,12 @@ export function stepAnim(dt) {
   }
 }
 
-// fly to a point on a body's surface (lat/lon radians) at altitude alt
+// fly to a point on a body's surface (lat/lon radians) at altitude alt.
+// Already near that body: keep the current altitude, so hopping between pins/places doesn't zoom.
 export function flyToSurface(bodyId, lat, lon, alt) {
   const s = STATE[bodyId]
+  const curAlt = cam.pos.distanceTo(s.pos) - s.R
+  if (!cam.anim && cam.mode === 'body' && cam.focus === bodyId && curAlt < alt * 4) alt = curAlt
   const local = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat))
   const dir = local.applyQuaternion(s.quat)
   flyTo({ body: bodyId }, { dir })
